@@ -100,7 +100,10 @@ CI runs all of them on every change, and once a week, because the data changes w
 
 ## Limits
 
-- **It finds what the SBOM lists.** A package the SBOM leaves out, or lists without a version, is not looked up.
+- **It finds what the SBOM lists.** A package the SBOM leaves out, or lists without a version, is not looked up. One it lists with another version is looked up as that
+  version: Syft reads `11.2.0` from `mssql-jdbc-11.2.0.jre11.jar`, and one vulnerability of Keycloak's image is missed for it.
+- **It can find more than a scan of the image.** Trivy leaves out the libraries a distribution's own package brought (the modules inside RHEL's `npm`), because the distribution fixes
+  them itself. An SBOM does not say who brought a library, so those are reported.
 - **A Go program built from a checkout** whose module path has no `/v2` ending cannot be told from a module that never had a release, so old vulnerabilities of its own module may be reported.
 - **Module streams.** Syft writes the stream of a package in a property and not in the package URL, which is all Rampart sends. Those packages (`nodejs`, `php`, `postgresql` and
   others installed from a module on RHEL 8) are counted in `components_no_module` and not looked up. An SBOM made by Trivy names the stream in the package URL.

@@ -42,6 +42,7 @@ func TestLiveAgainstTrivyItself(t *testing.T) {
 			var doc struct{ Components []cdxComponent }
 			read(t, file, &doc)
 			req, byRef, listed := &analyzerv1.AnalyzeRequest{ScanId: name}, map[string]string{}, map[string]bool{}
+			versions := map[string]bool{}
 			for _, k := range doc.Components {
 				// Syft keeps the module stream beside the package URL. Put in it, as the specification has it, it must give Trivy's answer.
 				for _, prop := range k.Properties {
@@ -52,7 +53,7 @@ func TestLiveAgainstTrivyItself(t *testing.T) {
 				req.Components = append(req.Components, &analyzerv1.Component{Ref: k.BOMRef, Name: k.Name, Version: k.Version, Purl: k.Purl})
 				if p, ok := splitPurl(k.Purl); ok {
 					n := key(component(p, &analyzerv1.Component{Name: k.Name}), p.typ)
-					byRef[k.BOMRef], listed[n] = n, true
+					byRef[k.BOMRef], listed[n], versions[n+" "+k.Version] = n, true, true
 				}
 			}
 			res, err := c.Analyze(ctx, req)
@@ -65,7 +66,8 @@ func TestLiveAgainstTrivyItself(t *testing.T) {
 			}
 			var direct struct {
 				Results []struct {
-					Vulnerabilities []struct{ VulnerabilityID, PkgName string }
+					Class           string
+					Vulnerabilities []struct{ VulnerabilityID, PkgName, InstalledVersion string }
 				}
 			}
 			read(t, filepath.Join(dir, name+".trivy.json"), &direct)
@@ -75,6 +77,11 @@ func TestLiveAgainstTrivyItself(t *testing.T) {
 					n := strings.ToLower(v.PkgName)
 					if !listed[n] {
 						unlisted[n] = true
+						continue
+					}
+					// The two tools may read another version from the same file: 11.2.0 for mssql-jdbc-11.2.0.jre11.jar. That is the SBOM's to say.
+					if r.Class == "lang-pkgs" && !versions[n+" "+v.InstalledVersion] {
+						unlisted[n+" "+v.InstalledVersion] = true
 						continue
 					}
 					if k := v.VulnerabilityID + " " + n; !want[k] {
