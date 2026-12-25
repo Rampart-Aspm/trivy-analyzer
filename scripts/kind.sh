@@ -81,6 +81,6 @@ echo "=== A wrong token is an error, never an empty answer"
 kubectl -n tools create secret generic wrong-token --from-literal=token=another
 helm upgrade outside "$chart" "${common[@]}" --set fullnameOverride=outside --set trivy.serverUrl=http://trivy.tools:4954 --set trivy.tokenSecret.name=wrong-token \
   --set analyzer.scope=namespace --set analyzer.namespace=acme --wait --timeout 5m
-if smoke outside; then echo "a wrong token was accepted" >&2; false; fi
-kubectl -n tools logs deploy/outside | grep 'the analysis failed'
+answer=$(smoke outside 2>&1) && { echo "a wrong token was accepted: $answer" >&2; false; }
+grep 'code = Unavailable' <<<"$answer" | cut -c1-300
 echo "OK"

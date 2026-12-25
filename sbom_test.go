@@ -125,6 +125,26 @@ func TestSystemPackages(t *testing.T) {
 	}
 }
 
+func TestAPackageOfAModuleWithoutItsStreamIsNotLookedUp(t *testing.T) {
+	const v = "16.20.2-4.module%2Bel8.9.0%2B21536%2B8fdee1fb"
+	for purl, want := range map[string]int{
+		"pkg:rpm/redhat/nodejs@" + v + "?distro=rhel-8.9":                                      1,
+		"pkg:rpm/almalinux/nodejs@16.20.2-3.module_el8.9.0+3731+490e3ce7?distro=almalinux-8.9": 1,
+		"pkg:rpm/redhat/nodejs@" + v + "?distro=rhel-8.9&rpmmod=nodejs:16:80:a7":               0,
+		"pkg:rpm/redhat/nodejs@" + v + "?distro=rhel-8.9&modularitylabel=nodejs:16:80:a7":      0,
+		"pkg:rpm/redhat/bash@4.4.20-4.el8_6?distro=rhel-8.9":                                   0,
+	} {
+		docs, n, err := buildDocuments([]*analyzerv1.Component{{Ref: "a", Purl: purl}})
+		if err != nil || n.noModule != want || n.skipped != 0 || len(docs) != 1-want {
+			t.Errorf("%s: %+v, %d documents, %v", purl, n, len(docs), err)
+		}
+	}
+	c, _, _ := one(t, &analyzerv1.Component{Name: "nodejs", Purl: "pkg:rpm/redhat/nodejs@" + v + "?distro=rhel-8.9&modularitylabel=nodejs:16:80:a7"})
+	if got := props(c)["Modularitylabel"]; got != "nodejs:16:80:a7" {
+		t.Errorf("the module is %q", got)
+	}
+}
+
 func TestAGoModuleKeepsTheEndOfItsPath(t *testing.T) {
 	for _, tc := range []struct{ name, purl, group, want string }{
 		{"github.com/golang-jwt/jwt/v4", "pkg:golang/github.com/golang-jwt/jwt@v4.5.0#v4", "github.com/golang-jwt", "jwt/v4"},

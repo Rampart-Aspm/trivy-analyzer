@@ -43,6 +43,12 @@ func TestLiveAgainstTrivyItself(t *testing.T) {
 			read(t, file, &doc)
 			req, byRef, listed := &analyzerv1.AnalyzeRequest{ScanId: name}, map[string]string{}, map[string]bool{}
 			for _, k := range doc.Components {
+				// Syft keeps the module stream beside the package URL. Put in it, as the specification has it, it must give Trivy's answer.
+				for _, prop := range k.Properties {
+					if prop.Name == "syft:metadata:modularityLabel" && !strings.Contains(k.Purl, "rpmmod=") {
+						k.Purl += "&rpmmod=" + prop.Value
+					}
+				}
 				req.Components = append(req.Components, &analyzerv1.Component{Ref: k.BOMRef, Name: k.Name, Version: k.Version, Purl: k.Purl})
 				if p, ok := splitPurl(k.Purl); ok {
 					n := key(component(p, &analyzerv1.Component{Name: k.Name}), p.typ)

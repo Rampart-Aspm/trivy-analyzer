@@ -44,8 +44,9 @@ type document struct {
 }
 
 // counts says what happened to the components. Skipped could not be looked up: no package URL, no version, or a system package that does not
-// say its release. Unsupported is what Trivy has no advisories for. Neither is guessed at.
-type counts struct{ skipped, unsupported int }
+// say its release. Unsupported is what Trivy has no advisories for. NoModule is a package of a module stream that does not say which one. None is
+// guessed at.
+type counts struct{ skipped, unsupported, noModule int }
 
 // buildDocuments writes the components as CycloneDX: the libraries in one file, the system packages in one file for each distribution, because
 // a file can name one operating system.
@@ -68,6 +69,10 @@ func buildDocuments(comps []*analyzerv1.Component) (docs []document, n counts, e
 		case osTypes[p.typ]:
 			if osName, osVersion, ok = distroOf(p.namespace, p.q); !ok {
 				n.skipped++
+				continue
+			}
+			if p.typ == "rpm" && moduleOf(p) == "" && (strings.Contains(p.version, ".module") || strings.Contains(c.GetVersion(), ".module")) {
+				n.noModule++
 				continue
 			}
 			// The package manager is in the key: Trivy refuses a file with two of them.
@@ -151,8 +156,17 @@ func component(p purl, c *analyzerv1.Component) cdxComponent {
 	if src.name != "" && p.typ == "rpm" {
 		set("SrcEpoch", p.q.Get("epoch")) // the file name of a source RPM leaves it out
 	}
-	set("Modularitylabel", p.q.Get("rpmmod")) // Syft's name for it. Trivy's own, modularitylabel, it reads from the package URL
+	set("Modularitylabel", moduleOf(p))
 	return cc
+}
+
+// moduleOf is the module stream a package of RHEL 8 and its relatives was built for, such as nodejs:16:8090020240315081818:a75119d5. Its advisories
+// are those of the stream. Without it Trivy reads those of the package that is in no module, which are others: it misses some and invents some.
+func moduleOf(p purl) string {
+	if m := p.q.Get("modularitylabel"); m != "" { // as Trivy writes it
+		return m
+	}
+	return p.q.Get("rpmmod") // as the package URL specification has it
 }
 
 var majorSuffix = regexp.MustCompile(`(?:^|/)v([2-9]|[1-9][0-9]+)$`)

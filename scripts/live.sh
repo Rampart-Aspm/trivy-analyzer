@@ -29,7 +29,7 @@ scan() { # scan <name=image>
   mkdir -p "$out/tmp-$n"
   docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$out/tmp-$n:/tmp" -v "$out:/out" "$syft" -q "registry:$i" --platform linux/amd64 -o "cyclonedx-json=/out/$n.sbom.json"
   rm -rf "$out/tmp-$n"
-  docker run --rm --network "container:$c" --entrypoint trivy "$image" image --image-src remote --platform linux/amd64 --server http://127.0.0.1:4954 \
+  docker run --rm --network "container:$c" -e HOME=/tmp -e TRIVY_CACHE_DIR=/tmp/cache --entrypoint trivy "$image" image --image-src remote --platform linux/amd64 --server http://127.0.0.1:4954 \
     --scanners vuln --format json --quiet --timeout 15m "$i" >"$out/$n.trivy.json"
   echo "scanned $n ($i)"
 }

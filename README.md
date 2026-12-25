@@ -34,6 +34,7 @@ What cannot be looked up is counted and not guessed at. The counts are in the ca
 |---|---|
 | `components_skipped` | No package URL, no version, or a system package that does not say which release of its distribution it is for. |
 | `components_unsupported` | A type Trivy has no advisories for: GitHub Actions, OCI images, Conda and others. |
+| `components_no_module` | A package of a module stream (RHEL 8 and its relatives) whose package URL does not name the stream. Its advisories depend on it. |
 | `components_not_read` | Sent, and left out by Trivy. |
 
 ### What is translated for Trivy
@@ -45,7 +46,7 @@ Trivy answers nothing, without an error, when a distribution or a package is not
 | `distro=rhel-9.4`, `almalinux-9.3`, `ol-9`, `amzn-2023`, `mariner-2.0`, a codename such as `bookworm` | Its own names: `redhat`, `alma`, `oracle`, `amazon`, `cbl-mariner`, and a number. A distribution it has no data for (Fedora, Arch, CentOS Stream) is counted as skipped. |
 | `pkg:rpm/almalinux/openssl` | A package URL with its own name for the distribution, or with none. The namespace is left out. |
 | `upstream=openssl-3.0.7-24.el9.src.rpm` | The source package, which the advisories of Debian, Ubuntu, Alpine and others name. |
-| `rpmmod=nodejs:16:...` | The module stream of the package. |
+| `rpmmod=nodejs:16:...` or `modularitylabel=...` | The module stream of the package. |
 | `pkg:golang/github.com/golang-jwt/jwt@v4.5.0#v4` | The whole path of the module, `github.com/golang-jwt/jwt/v4`. |
 | `v0.0.0-20230424133805-...` for a Go module whose path ends in `/v2` or later | Nothing: it is not a version of that module but the date of a checkout, older than every fix. It is counted as skipped. |
 
@@ -101,6 +102,8 @@ CI runs all of them on every change, and once a week, because the data changes w
 
 - **It finds what the SBOM lists.** A package the SBOM leaves out, or lists without a version, is not looked up.
 - **A Go program built from a checkout** whose module path has no `/v2` ending cannot be told from a module that never had a release, so old vulnerabilities of its own module may be reported.
+- **Module streams.** Syft writes the stream of a package in a property and not in the package URL, which is all Rampart sends. Those packages (`nodejs`, `php`, `postgresql` and
+  others installed from a module on RHEL 8) are counted in `components_no_module` and not looked up. An SBOM made by Trivy names the stream in the package URL.
 - **Secrets, misconfiguration and licences** are Trivy's too, but they need the files and not an SBOM. Rampart reads those from Trivy's own report.
 - **TLS** works with a certificate of a public authority only: Rampart has no setting for a private one.
 - **Not yet run end to end** with a running Rampart in a cluster. Each side is tested against the contract.

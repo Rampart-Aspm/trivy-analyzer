@@ -106,6 +106,7 @@ func (s *server) Analyze(ctx context.Context, req *analyzerv1.AnalyzeRequest) (*
 		"components_received":    strconv.Itoa(len(req.GetComponents())),
 		"components_skipped":     strconv.Itoa(n.skipped),
 		"components_unsupported": strconv.Itoa(n.unsupported),
+		"components_no_module":   strconv.Itoa(n.noModule),
 		"components_not_read":    strconv.Itoa(notRead),
 		"vulnerabilities_found":  strconv.Itoa(len(res.Findings)),
 		"trivy_scans":            strconv.Itoa(len(docs)),
@@ -113,7 +114,7 @@ func (s *server) Analyze(ctx context.Context, req *analyzerv1.AnalyzeRequest) (*
 		"trivy_db_updated_at":    info.VulnerabilityDB.UpdatedAt.UTC().Format(time.RFC3339),
 		"duration_ms":            strconv.FormatInt(took.Milliseconds(), 10),
 	}
-	log.Info("analysed", "skipped", n.skipped, "unsupported", n.unsupported, "notRead", notRead, "scans", len(docs), "findings", len(res.Findings), "took", took.String())
+	log.Info("analysed", "skipped", n.skipped, "unsupported", n.unsupported, "noModule", n.noModule, "notRead", notRead, "scans", len(docs), "findings", len(res.Findings), "took", took.String())
 	return res, nil
 }
 
