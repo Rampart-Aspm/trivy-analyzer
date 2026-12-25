@@ -1,0 +1,81 @@
+replicaCount: 1
+fullnameOverride: "" # empty: the release's name and the chart's
+
+image:
+  repository: ghcr.io/rampart-aspm/analyzers/trivy
+  tag: ""            # empty: the chart's appVersion
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+trivy:
+  # Empty: Trivy runs inside this pod and keeps its own vulnerability database. An address (http://trivy.tools:4954) uses a Trivy server that
+  # already runs, and then this pod holds no database. That server should run Trivy 0.77 too: the two must understand each other.
+  serverUrl: ""
+  # The token of that server, when it asks for one: a Secret you create. It is read from a file and never goes through values.
+  tokenSecret:
+    name: ""
+    key: token
+  concurrency: 2     # how many SBOMs are looked up at once in one pod; the others wait
+  # The database of the Trivy inside: about 2 GiB, downloaded at the first start and replaced about once a day (Trivy looks every hour whether it
+  # is due). The new one is unpacked next to the old one before it takes its place, so the volume holds two for a moment.
+  database:
+    # Where it is downloaded from, tried in order. Empty: Trivy's own list (mirror.gcr.io, then ghcr.io). For a cluster without the internet, copy
+    # ghcr.io/aquasecurity/trivy-db:2 to your registry and name it here.
+    repositories: []
+    startTimeout: 15m   # a pod that has no database by then stops and is started again
+    sizeLimit: 6Gi      # of the emptyDir, when persistence is off
+    persistence:
+      enabled: false    # false: an emptyDir, and a new pod downloads the database again. true: a volume, for one replica
+      size: 6Gi
+      storageClass: ""
+      existingClaim: ""
+
+# The resource that tells Rampart this analyzer exists.
+analyzer:
+  enabled: true
+  # cluster: a ClusterExternalAnalyzer, for every tenant. namespace: an ExternalAnalyzer in `namespace`, for the tenant that owns it.
+  scope: cluster
+  name: ""           # empty: the release's full name
+  namespace: ""      # required with scope namespace
+  timeoutSeconds: 300 # how long Rampart waits for one SBOM, with the wait for its turn. Rampart's limit is 600
+
+service:
+  port: 50051
+
+# More environment variables for the container: a proxy (HTTPS_PROXY, NO_PROXY), or a setting of Trivy (TRIVY_...).
+extraEnv: []
+
+podAnnotations: {}
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 65532
+  runAsGroup: 65532
+  fsGroup: 65532
+  fsGroupChangePolicy: OnRootMismatch
+  seccompProfile:
+    type: RuntimeDefault
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: [ALL]
+resources:
+  requests: {cpu: 100m, memory: 256Mi}
+  limits: {memory: 1Gi}
+nodeSelector: {}
+tolerations: []
+affinity: {}
+
+# Rampart calls the analyzer without TLS unless the resource says otherwise: keep it inside the cluster. With this on, only `ingressFrom` may
+# reach it, and it may reach DNS, and HTTPS (to download the database) or the port of trivy.serverUrl, and what egressExtra adds.
+# A policy sees the port of the pod: when the Service of that server listens on another one, or a proxy is used, add it to egressExtra.
+networkPolicy:
+  enabled: false
+  ingressFrom: []    # NetworkPolicy peers, for example the namespace Rampart runs in
+  egressExtra: []
+
+# Serve gRPC over TLS (a Secret of type kubernetes.io/tls). The resource then tells Rampart to use TLS, and Rampart accepts
+# only a certificate of a public authority. The kubelet cannot ask a gRPC service over TLS whether it is ready, so the pod then
+# counts as ready before its database is there; a call in that time is refused, and Rampart keeps what it knew.
+tls:
+  secretName: ""

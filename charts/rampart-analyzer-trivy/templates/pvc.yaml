@@ -1,0 +1,17 @@
+{{- $d := .Values.trivy.database.persistence }}
+{{- if and (not .Values.trivy.serverUrl) $d.enabled (not $d.existingClaim) }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "analyzer.fullname" . }}
+  labels:
+    {{- include "analyzer.labels" . | nindent 4 }}
+spec:
+  accessModes: [ReadWriteOnce]
+  {{- with $d.storageClass }}
+  storageClassName: {{ . | quote }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ $d.size }}
+{{- end }}

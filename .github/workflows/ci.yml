@@ -1,0 +1,116 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+  schedule:
+    - cron: "20 5 * * 1"   # Trivy's data and the distributions change without this repository changing
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  go:
+    name: "Go: format, vet, lint, tests"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: gofmt
+        run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
+      - run: go vet ./... && go vet -tags live ./...
+      - name: golangci-lint
+        run: |
+          go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
+          golangci-lint run ./...
+      - name: "Tests (the race detector)"
+        run: go test -race -count=1 ./...
+      - name: The reader of package URLs, on random input
+        run: go test -run '^$' -fuzz FuzzSplitPurl -fuzztime 30s .
+      - run: shellcheck -S warning scripts/*.sh
+
+  chart:
+    name: The chart renders and refuses what cannot work
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: azure/setup-helm@v5
+        with:
+          version: v3.16.2
+      - run: scripts/check-chart.sh
+
+  contract:
+    name: The vendored contract is Rampart's
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: scripts/check-contract.sh
+
+  image:
+    name: Trivy's image is signed, and ours builds on it
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: sigstore/cosign-installer@v4.1.4
+      - run: scripts/check-trivy.sh
+      - run: docker build -t trivy-analyzer:ci .
+      - run: docker save trivy-analyzer:ci | gzip -1 > image.tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: image
+          path: image.tar.gz
+          retention-days: 1
+
+  live:
+    name: "The same answers as Trivy itself: ${{ matrix.group }}"
+    needs: image
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {group: Debian and Alpine families, images: alpine debian ubuntu}
+          - {group: Red Hat family, images: ubi9 ubi8-modules centos7 rocky}
+          - {group: other RPM distributions, images: alma oracle amazon photon mariner leap}
+          - {group: libraries, images: go node python ruby php java java-ubi9}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: actions/download-artifact@v4
+        with:
+          name: image
+      - run: docker load < image.tar.gz && rm image.tar.gz
+      - run: scripts/live.sh trivy-analyzer:ci ${{ matrix.images }}
+
+  kind:
+    name: The chart installs, with Trivy inside and with a Trivy server
+    needs: image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: azure/setup-helm@v5
+        with:
+          version: v3.16.2
+      - uses: helm/kind-action@v1
+        with:
+          cluster_name: trivy-analyzer
+      - uses: actions/download-artifact@v4
+        with:
+          name: image
+      - run: docker load < image.tar.gz && kind load docker-image trivy-analyzer:ci --name trivy-analyzer
+      - run: scripts/kind.sh
+        env:
+          IMAGE: trivy-analyzer:ci

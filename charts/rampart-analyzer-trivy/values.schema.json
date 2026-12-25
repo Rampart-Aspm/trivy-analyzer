@@ -1,0 +1,52 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "replicaCount": {"type": "integer", "minimum": 1},
+    "trivy": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "serverUrl": {"type": "string", "pattern": "^(https?://[^@\\s]+)?$"},
+        "tokenSecret": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {"name": {"type": "string"}, "key": {"type": "string", "minLength": 1}}
+        },
+        "concurrency": {"type": "integer", "minimum": 1, "maximum": 64},
+        "database": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "repositories": {"type": "array", "items": {"type": "string", "minLength": 1}},
+            "startTimeout": {"type": "string", "pattern": "^([0-9]+[smh])+$"},
+            "sizeLimit": {"type": "string"},
+            "persistence": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "enabled": {"type": "boolean"},
+                "size": {"type": "string"},
+                "storageClass": {"type": "string"},
+                "existingClaim": {"type": "string"}
+              }
+            }
+          }
+        }
+      }
+    },
+    "analyzer": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {"type": "boolean"},
+        "scope": {"enum": ["cluster", "namespace"]},
+        "name": {"type": "string"},
+        "namespace": {"type": "string"},
+        "timeoutSeconds": {"type": "integer", "minimum": 1, "maximum": 600}
+      }
+    },
+    "extraEnv": {"type": "array", "items": {"type": "object", "required": ["name"]}},
+    "service": {"type": "object", "properties": {"port": {"type": "integer", "minimum": 1024, "maximum": 65535}}}
+  }
+}

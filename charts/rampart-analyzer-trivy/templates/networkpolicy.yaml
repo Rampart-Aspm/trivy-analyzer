@@ -1,0 +1,35 @@
+{{- $port := 443 }}
+{{- with .Values.trivy.serverUrl }}
+{{- $u := urlParse . }}
+{{- $named := regexFind ":[0-9]+$" $u.host | trimPrefix ":" }}
+{{- $port = $named | default (ternary 443 80 (eq $u.scheme "https")) | int }}
+{{- end }}
+{{- if .Values.networkPolicy.enabled }}
+{{- /* An empty `from` allows every source, so an empty list must stop the chart: `required` accepts an empty list. */}}
+{{- if not .Values.networkPolicy.ingressFrom }}{{ fail "networkPolicy.ingressFrom is required with networkPolicy.enabled: the peers that may call the analyzer, for example the namespace Rampart runs in" }}{{ end }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "analyzer.fullname" . }}
+  labels:
+    {{- include "analyzer.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "analyzer.selector" . | nindent 6 }}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        {{- toYaml .Values.networkPolicy.ingressFrom | nindent 8 }}
+      ports:
+        - {protocol: TCP, port: {{ .Values.service.port }}}
+  egress:
+    - ports:
+        - {protocol: UDP, port: 53}
+        - {protocol: TCP, port: 53}
+    - ports:
+        - {protocol: TCP, port: {{ $port }}}
+    {{- with .Values.networkPolicy.egressExtra }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+{{- end }}

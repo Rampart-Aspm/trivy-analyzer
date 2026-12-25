@@ -1,0 +1,17 @@
+The Trivy analyzer is installed in {{ .Release.Namespace }} as {{ include "analyzer.fullname" . }}:{{ .Values.service.port }} (gRPC).
+{{- if .Values.trivy.serverUrl }}
+
+It asks the Trivy server at {{ .Values.trivy.serverUrl }}.
+{{- else }}
+
+Trivy runs inside it. The first start downloads the vulnerability database, so the pod takes a minute or two to be Ready:
+
+  kubectl -n {{ .Release.Namespace }} rollout status deploy/{{ include "analyzer.fullname" . }}
+{{- end }}
+{{- if .Values.analyzer.enabled }}
+
+Rampart was told about it with a {{ if eq .Values.analyzer.scope "cluster" }}ClusterExternalAnalyzer{{ else }}ExternalAnalyzer in {{ .Values.analyzer.namespace }}{{ end }} named {{ .Values.analyzer.name | default (include "analyzer.fullname" .) }}. In Rampart, Analyzers lists it, and Test shows Trivy's version and the date of its database.
+{{- else }}
+
+No resource was created (analyzer.enabled=false): create a ClusterExternalAnalyzer or ExternalAnalyzer that points at the Service above.
+{{- end }}

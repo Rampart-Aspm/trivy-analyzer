@@ -1,0 +1,131 @@
+{{- $t := .Values.trivy }}
+{{- $inside := not $t.serverUrl }}
+{{- $volume := and $inside $t.database.persistence.enabled }}
+{{- if and $inside $t.tokenSecret.name }}{{ fail "trivy.tokenSecret is the token of an external Trivy server: set trivy.serverUrl too" }}{{ end }}
+{{- if and $volume (gt (int .Values.replicaCount) 1) }}{{ fail "trivy.database.persistence is one volume for one pod: use replicaCount 1, or an emptyDir (persistence.enabled=false), or one Trivy server (trivy.serverUrl)" }}{{ end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "analyzer.fullname" . }}
+  labels:
+    {{- include "analyzer.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  {{- if $volume }}
+  strategy:
+    type: Recreate   # the new pod cannot open the database while the old one holds it
+  {{- end }}
+  selector:
+    matchLabels:
+      {{- include "analyzer.selector" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "analyzer.selector" . | nindent 8 }}
+      {{- with .Values.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      automountServiceAccountToken: false
+      enableServiceLinks: false   # a Service named trivy would put TRIVY_... variables here, which Trivy reads as its settings
+      containers:
+        - name: analyzer
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: grpc
+              containerPort: {{ .Values.service.port }}
+          env:
+            - {name: ANALYZER_LISTEN, value: {{ printf ":%d" (int .Values.service.port) | quote }}}
+            - {name: ANALYZER_CONCURRENCY, value: {{ $t.concurrency | quote }}}
+            {{- if $inside }}
+            - {name: ANALYZER_START_TIMEOUT, value: {{ $t.database.startTimeout | quote }}}
+            {{- with $t.database.repositories }}
+            - {name: TRIVY_DB_REPOSITORY, value: {{ join "," . | quote }}}
+            {{- end }}
+            {{- else }}
+            - {name: TRIVY_SERVER_URL, value: {{ $t.serverUrl | quote }}}
+            {{- if $t.tokenSecret.name }}
+            - {name: TRIVY_TOKEN_FILE, value: /var/run/secrets/trivy/token}
+            {{- end }}
+            {{- end }}
+            {{- if .Values.tls.secretName }}
+            - {name: TLS_CERT_FILE, value: /var/run/secrets/tls/tls.crt}
+            - {name: TLS_KEY_FILE, value: /var/run/secrets/tls/tls.key}
+            {{- end }}
+            {{- with .Values.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          # Ready means that Trivy answers and has a database. Alive means that this process answers.
+          readinessProbe:
+            {{- if .Values.tls.secretName }}
+            tcpSocket: {port: grpc}
+            {{- else }}
+            grpc: {port: {{ .Values.service.port }}, service: ready}
+            {{- end }}
+            periodSeconds: 5
+          livenessProbe:
+            {{- if .Values.tls.secretName }}
+            tcpSocket: {port: grpc}
+            {{- else }}
+            grpc: {port: {{ .Values.service.port }}}
+            {{- end }}
+            initialDelaySeconds: 5
+            periodSeconds: 20
+            timeoutSeconds: 5
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+            {{- if $inside }}
+            - {name: database, mountPath: /var/lib/trivy}
+            {{- else if $t.tokenSecret.name }}
+            - {name: token, mountPath: /var/run/secrets/trivy, readOnly: true}
+            {{- end }}
+            {{- if .Values.tls.secretName }}
+            - {name: tls, mountPath: /var/run/secrets/tls, readOnly: true}
+            {{- end }}
+      volumes:
+        - name: tmp   # one SBOM at a time for each lookup, removed after it
+          emptyDir: {sizeLimit: 1Gi}
+        {{- if $inside }}
+        - name: database
+          {{- if $volume }}
+          persistentVolumeClaim:
+            claimName: {{ $t.database.persistence.existingClaim | default (include "analyzer.fullname" .) }}
+          {{- else }}
+          emptyDir: {sizeLimit: {{ $t.database.sizeLimit }}}
+          {{- end }}
+        {{- else if $t.tokenSecret.name }}
+        - name: token
+          secret:
+            secretName: {{ $t.tokenSecret.name }}
+            items:
+              - {key: {{ $t.tokenSecret.key }}, path: token}
+        {{- end }}
+        {{- if .Values.tls.secretName }}
+        - name: tls
+          secret:
+            secretName: {{ .Values.tls.secretName }}
+        {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

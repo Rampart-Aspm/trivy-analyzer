@@ -1,0 +1,14 @@
+# A Trivy server that already runs, with a token; one tenant's namespace, a network policy and TLS: what CI renders and checks.
+trivy:
+  serverUrl: http://trivy.tools:4954
+  tokenSecret: {name: trivy-token}
+analyzer:
+  scope: namespace
+  namespace: acme
+  name: trivy
+networkPolicy:
+  enabled: true
+  ingressFrom:
+    - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: rampart}}
+tls:
+  secretName: analyzer-tls

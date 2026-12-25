@@ -1,0 +1,11 @@
+# Trivy inside, its database on a volume and from a private registry: what CI renders and checks.
+trivy:
+  database:
+    repositories: [registry.example.com/trivy-db:2, ghcr.io/aquasecurity/trivy-db:2]
+    persistence: {enabled: true, size: 8Gi, storageClass: fast}
+networkPolicy:
+  enabled: true
+  ingressFrom:
+    - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: rampart}}
+extraEnv:
+  - {name: HTTPS_PROXY, value: "http://proxy.example.com:3128"}

@@ -1,0 +1,30 @@
+{{- if .Values.analyzer.enabled }}
+{{- $scope := .Values.analyzer.scope }}
+apiVersion: rampart.aspm.dev/v1alpha1
+{{- if eq $scope "cluster" }}
+kind: ClusterExternalAnalyzer
+{{- else if eq $scope "namespace" }}
+kind: ExternalAnalyzer
+{{- else }}
+{{ fail (printf "analyzer.scope must be cluster or namespace, not %q" $scope) }}
+{{- end }}
+metadata:
+  name: {{ .Values.analyzer.name | default (include "analyzer.fullname" .) }}
+  {{- if eq $scope "namespace" }}
+  namespace: {{ required "analyzer.namespace is required with analyzer.scope=namespace: the namespace of the tenant that owns the analyzer" .Values.analyzer.namespace }}
+  {{- end }}
+  labels:
+    {{- include "analyzer.labels" . | nindent 4 }}
+spec:
+  enabled: true
+  protocol: grpc
+  service:
+    name: {{ include "analyzer.fullname" . }}
+    namespace: {{ .Release.Namespace }}
+    port: {{ .Values.service.port }}
+  timeoutSeconds: {{ .Values.analyzer.timeoutSeconds }}
+  {{- if .Values.tls.secretName }}
+  tls:
+    insecure: false   # Rampart checks the certificate against the public authorities its image knows
+  {{- end }}
+{{- end }}

@@ -1,0 +1,14 @@
+apiVersion: v2
+name: rampart-analyzer-trivy
+description: "A Rampart external analyzer that looks up the components of an SBOM with Trivy, which runs inside it with its own database, and the ClusterExternalAnalyzer or ExternalAnalyzer that tells Rampart about it."
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+kubeVersion: ">=1.25.0-0"
+keywords: [rampart, aspm, analyzer, sbom, trivy, vulnerability-scanner, grpc]
+home: https://github.com/Rampart-Aspm/trivy-analyzer
+sources:
+  - https://github.com/Rampart-Aspm/trivy-analyzer
+  - https://github.com/aquasecurity/trivy
+annotations:
+  rampart.aspm.dev/needs-crds: "ClusterExternalAnalyzer ExternalAnalyzer"

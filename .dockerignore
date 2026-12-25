@@ -1,0 +1,6 @@
+.git
+.github
+charts
+scripts
+testdata
+*.md
