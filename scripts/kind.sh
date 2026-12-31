@@ -46,7 +46,6 @@ if kubectl -n tools logs deploy/inside | grep -q 'Downloading vulnerability DB';
 smoke inside
 
 echo "=== A Trivy server elsewhere, with a token"
-kubectl create namespace acme
 kubectl -n tools create secret generic trivy-token --from-literal=token=for-this-test
 kubectl -n tools apply -f - <<YAML
 apiVersion: apps/v1
@@ -73,14 +72,14 @@ spec: {selector: {app: trivy}, ports: [{port: 4954}]}
 YAML
 kubectl -n tools rollout status deploy/trivy --timeout=10m
 helm install outside "$chart" "${common[@]}" --set fullnameOverride=outside --set trivy.serverUrl=http://trivy.tools:4954 --set trivy.tokenSecret.name=trivy-token \
-  --set analyzer.scope=namespace --set analyzer.namespace=acme --wait --timeout 5m
+  --set analyzer.scope=namespace --wait --timeout 5m
 smoke outside
-kubectl -n acme get externalanalyzer outside -o jsonpath='{.spec}{"\n"}'
+kubectl -n tools get externalanalyzer outside -o jsonpath='{.spec}{"\n"}'
 
 echo "=== A wrong token is an error, never an empty answer"
 kubectl -n tools create secret generic wrong-token --from-literal=token=another
 helm upgrade outside "$chart" "${common[@]}" --set fullnameOverride=outside --set trivy.serverUrl=http://trivy.tools:4954 --set trivy.tokenSecret.name=wrong-token \
-  --set analyzer.scope=namespace --set analyzer.namespace=acme --wait --timeout 5m
+  --set analyzer.scope=namespace --wait --timeout 5m
 answer=$(smoke outside 2>&1) && { echo "a wrong token was accepted: $answer" >&2; false; }
 grep 'code = Unavailable' <<<"$answer" | cut -c1-300
 echo "OK"

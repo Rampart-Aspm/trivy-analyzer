@@ -2,7 +2,7 @@ apiVersion: v2
 name: rampart-analyzer-trivy
 description: "A Rampart external analyzer that looks up the components of an SBOM with Trivy, which runs inside it with its own database, and the ClusterExternalAnalyzer or ExternalAnalyzer that tells Rampart about it."
 type: application
-version: 0.1.0
+version: 0.1.1
 appVersion: "0.1.0"
 kubeVersion: ">=1.25.0-0"
 keywords: [rampart, aspm, analyzer, sbom, trivy, vulnerability-scanner, grpc]

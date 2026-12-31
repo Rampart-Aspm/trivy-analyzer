@@ -10,7 +10,7 @@ out=$(mktemp -d); trap 'rm -rf "$out"' EXIT
 
 for shape in cluster namespace volume; do
   helm lint --strict "$chart" -f "$chart/ci/$shape-values.yaml" >/dev/null
-  helm template r "$chart" -n tools -f "$chart/ci/$shape-values.yaml" > "$out/$shape.yaml"
+  helm template r "$chart" -n "$([ "$shape" = namespace ] && echo acme || echo tools)" -f "$chart/ci/$shape-values.yaml" > "$out/$shape.yaml"
 done
 helm template r "$chart" -n tools --set trivy.serverUrl=https://trivy.example.com --set networkPolicy.enabled=true \
   --set 'networkPolicy.ingressFrom[0].podSelector.matchLabels.a=b' > "$out/https.yaml"
@@ -52,7 +52,7 @@ check(ca['spec'], crd_spec('clusterexternalanalyzer.yaml'), 'ClusterExternalAnal
 check(na['spec'], crd_spec('externalanalyzer.yaml'), 'ExternalAnalyzer.spec')
 for ds, a in ((cluster, ca), (ns, na)):
     s = a['spec']
-    assert s['protocol'] == 'grpc' and s['service']['namespace'] == 'tools' and s['service']['port'] == 50051 and s['enabled'] is True and s['timeoutSeconds'] == 300
+    assert s['protocol'] == 'grpc' and s['service']['namespace'] == ('tools' if a is ca else 'acme') and s['service']['port'] == 50051 and s['enabled'] is True and s['timeoutSeconds'] == 300
     assert s['service']['name'] == one(ds, 'Service')['metadata']['name'], 'the resource must name the Service the chart creates'
 assert 'tls' not in ca['spec'] and na['spec']['tls'] == {'insecure': False}, 'Rampart must be told to use TLS when the service does'
 
@@ -97,7 +97,7 @@ refuse() { # refuse <why> <args...>: rendering must fail
   if helm template r "$chart" "$@" >/dev/null 2>&1; then echo "chart accepted: $why" >&2; exit 1; fi
   n=$((n+1))
 }
-refuse "scope namespace without a namespace" --set analyzer.scope=namespace
+refuse "a tenant's analyzer elsewhere"      -n tools --set analyzer.scope=namespace --set analyzer.namespace=acme
 refuse "an unknown scope"                    --set analyzer.scope=tenant
 refuse "a timeout over Rampart's limit"      --set analyzer.timeoutSeconds=900
 refuse "a server that is not http"           --set trivy.serverUrl=trivy:4954

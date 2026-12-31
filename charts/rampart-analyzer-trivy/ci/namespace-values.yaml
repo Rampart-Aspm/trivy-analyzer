@@ -4,7 +4,6 @@ trivy:
   tokenSecret: {name: trivy-token}
 analyzer:
   scope: namespace
-  namespace: acme
   name: trivy
 networkPolicy:
   enabled: true
