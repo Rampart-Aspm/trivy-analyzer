@@ -33,10 +33,11 @@ trivy:
 # The resource that tells Rampart this analyzer exists.
 analyzer:
   enabled: true
-  # cluster: a ClusterExternalAnalyzer, for every tenant. namespace: an ExternalAnalyzer in `namespace`, for the tenant that owns it.
+  # cluster: a ClusterExternalAnalyzer, for every tenant. namespace: an ExternalAnalyzer for one tenant. Install the chart in that tenant's
+  # namespace: Rampart lets a tenant's analyzer name only a Service of its own namespace.
   scope: cluster
   name: ""           # empty: the release's full name
-  namespace: ""      # required with scope namespace
+  namespace: ""      # not needed. When it is set with scope namespace, it must be the namespace the chart is installed in
   timeoutSeconds: 300 # how long Rampart waits for one SBOM, with the wait for its turn. Rampart's limit is 600
 
 service:

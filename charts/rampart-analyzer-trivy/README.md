@@ -26,7 +26,7 @@ helm install rampart-analyzer-trivy oci://ghcr.io/rampart-aspm/charts/rampart-an
 | `trivy.database.persistence.enabled` | `false` | `true` keeps the database on a volume (`size`, `storageClass`, or an `existingClaim`), so that a new pod does not download it again. For one replica. |
 | `trivy.database.repositories` | `[]` | Where the database is downloaded from. Empty is Trivy's own list. Name your registry in a cluster without the internet. |
 | `trivy.concurrency` | `2` | How many SBOMs are looked up at once in one pod. |
-| `analyzer.scope` | `cluster` | `cluster` creates a `ClusterExternalAnalyzer`; `namespace` creates an `ExternalAnalyzer` in `analyzer.namespace`. |
+| `analyzer.scope` | `cluster` | `cluster` creates a `ClusterExternalAnalyzer`; `namespace` creates an `ExternalAnalyzer` for one tenant: install the chart in that tenant's namespace, because Rampart lets it name only a Service there. |
 | `analyzer.timeoutSeconds` | `300` | How long Rampart waits for one SBOM. |
 | `extraEnv` | `[]` | A proxy, or a setting of Trivy. |
 | `networkPolicy.enabled` | `false` | With it on, `networkPolicy.ingressFrom` (who may call the analyzer) is required. |

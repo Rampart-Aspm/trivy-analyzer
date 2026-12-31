@@ -13,7 +13,7 @@ cluster: only the database is downloaded.
 helm install rampart-analyzer-trivy oci://ghcr.io/rampart-aspm/charts/rampart-analyzer-trivy --version 0.1.0 -n tools --create-namespace
 ```
 
-This creates a `ClusterExternalAnalyzer`, for every tenant. For one tenant, add `--set analyzer.scope=namespace --set analyzer.namespace=acme`. The first start downloads the
+This creates a `ClusterExternalAnalyzer`, for every tenant. For one tenant, install it in that tenant's namespace (`-n acme`) with `--set analyzer.scope=namespace`. The first start downloads the
 database; the pod is Ready when it is there. In Rampart, the Analyzers page lists it, and **Test** shows Trivy's version and the date of its database.
 
 With a Trivy server that already runs, add `--set trivy.serverUrl=http://trivy.tools:4954`, and `--set trivy.tokenSecret.name=<Secret>` when it asks for a token. The

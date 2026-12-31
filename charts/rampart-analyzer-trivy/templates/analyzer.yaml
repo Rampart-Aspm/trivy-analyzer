@@ -11,7 +11,11 @@ kind: ExternalAnalyzer
 metadata:
   name: {{ .Values.analyzer.name | default (include "analyzer.fullname" .) }}
   {{- if eq $scope "namespace" }}
-  namespace: {{ required "analyzer.namespace is required with analyzer.scope=namespace: the namespace of the tenant that owns the analyzer" .Values.analyzer.namespace }}
+  {{- /* Rampart refuses a tenant's analyzer whose Service is in another namespace. */}}
+  {{- if and .Values.analyzer.namespace (ne .Values.analyzer.namespace .Release.Namespace) }}
+  {{ fail (printf "analyzer.scope=namespace: Rampart lets a tenant's analyzer name only a Service of its own namespace. Install the chart in %s (helm install -n %s), not in %s" .Values.analyzer.namespace .Values.analyzer.namespace .Release.Namespace) }}
+  {{- end }}
+  namespace: {{ .Release.Namespace }}
   {{- end }}
   labels:
     {{- include "analyzer.labels" . | nindent 4 }}
